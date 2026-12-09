@@ -83,7 +83,9 @@ dialog h2{margin:0 0 6px;font-size:20px}
 }
 #map.pick,#map.pick .leaflet-grab{cursor:crosshair}
 #pickbar{position:absolute;top:14px;left:50%;transform:translateX(-50%);z-index:1100;background:var(--accent);color:#fff;padding:9px 16px;border-radius:8px;font-size:14px;display:none}
-#manual{padding:9px 12px;cursor:pointer;font-size:14px;background:var(--panel);border:1px solid var(--line);border-radius:8px;margin-top:6px;color:var(--accent-d)}
+.sbox{position:relative}
+.sbox input{padding-right:44px}
+#manual{position:absolute;right:5px;top:50%;transform:translateY(-50%);background:none;border:0;cursor:pointer;font-size:18px;line-height:1;padding:5px 7px;border-radius:6px}
 #manual:hover{background:var(--line)}
 </style>
 </head>
@@ -102,8 +104,8 @@ dialog h2{margin:0 0 6px;font-size:20px}
     <div id="items"></div>
   </div></aside>
   <div class="mapwrap">
-  <button class="btn ghost" id="toggle">☰ 列表</button>
-  <div id="search"><input id="q" placeholder="搜尋城市，例如：京都、Reykjavik" autocomplete="off"><div id="manual">📍 找不到？直接在地圖上選位置</div><div id="results"></div></div>
+  <button class="btn ghost" id="toggle">☰</button>
+  <div id="search"><div class="sbox"><input id="q" placeholder="搜尋城市，例如：京都、Reykjavik" autocomplete="off"><button id="manual" title="在地圖上手動選位置" aria-label="在地圖上手動選位置">📍</button></div><div id="results"></div></div>
   <div id="map"></div>
   <aside id="panel" aria-live="polite"></aside>
   <div id="pickbar">點選地圖上的位置（按 Esc 取消）</div>
