@@ -9,7 +9,7 @@
 :root{--grp:#e6e1d2;--bg:#f5f4ed;--panel:#faf9f5;--ink:#2b2a27;--mute:#6f6b63;--line:#e3dfd3;--accent:#d97757;--accent-d:#c4623f}
 @media (prefers-color-scheme:dark){:root{--grp:#1d1d1b;--bg:#262624;--panel:#30302e;--ink:#f0eee6;--mute:#a8a396;--line:#44423d}}
 *{box-sizing:border-box}
-html,body{height:100%;margin:0}
+html,body{height:100%;margin:0;overflow:hidden;overscroll-behavior:none}
 body{background:var(--bg);color:var(--ink);font-family:"Noto Serif TC","Songti TC",Georgia,serif;display:flex;flex-direction:column}
 header{display:flex;align-items:center;gap:10px;padding:14px 22px;border-bottom:1px solid var(--line);background:var(--panel)}
 header h1{font-size:20px;margin:0;font-weight:600;letter-spacing:.02em}
@@ -21,7 +21,7 @@ button,input,textarea{font:inherit;color:inherit}
 .btn.ghost:hover{background:var(--line)}
 .btn:disabled{opacity:.5;cursor:wait}
 button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-main{flex:1;position:relative;min-height:0;display:flex}
+main{flex:1;position:relative;min-height:0;display:flex;overflow:hidden}
 #map{position:absolute;inset:0;background:var(--bg)}
 .leaflet-tile-pane{filter:sepia(.25) saturate(.8) brightness(1.02)}
 @media (prefers-color-scheme:dark){.leaflet-tile-pane{filter:invert(.92) hue-rotate(180deg) sepia(.2) brightness(.9)}}
@@ -56,7 +56,7 @@ dialog{background:var(--panel);color:var(--ink);border:1px solid var(--line);bor
 dialog::backdrop{background:rgba(0,0,0,.4)}
 dialog h2{margin:0 0 6px;font-size:20px}
 .empty{color:var(--mute);line-height:1.8}
-.mapwrap{flex:1;position:relative;min-width:0}
+.mapwrap{flex:1;position:relative;min-width:0;overflow:hidden}
 #toggle{position:absolute;top:10px;left:10px;z-index:1000;background:var(--panel)}
 #list{width:340px;flex:none;background:var(--panel);border-right:1px solid var(--line);overflow:hidden;transition:width .25s}
 #list.closed{width:0;border-right:0}
