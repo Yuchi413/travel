@@ -2,7 +2,7 @@
 
 一個個人旅遊紀錄網站：在世界地圖上用圖釘標出去過的城市，點進去可以看照片與遊記。網站只有一個 `index.html`，放在 GitHub Pages 上，資料與照片存在 Supabase。
 
-網址：`https://你的帳號.github.io/repo名稱/`
+網址：`https://Yuchi413.github.io/travel/`
 
 ## 功能
 
