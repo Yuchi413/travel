@@ -81,6 +81,10 @@ dialog h2{margin:0 0 6px;font-size:20px}
   #list.closed{width:min(340px,88vw);transform:translateX(-100%)}
   #list .inner{width:100%}
 }
+#map.pick,#map.pick .leaflet-grab{cursor:crosshair}
+#pickbar{position:absolute;top:14px;left:50%;transform:translateX(-50%);z-index:1100;background:var(--accent);color:#fff;padding:9px 16px;border-radius:8px;font-size:14px;display:none}
+#manual{padding:9px 12px;cursor:pointer;font-size:14px;background:var(--panel);border:1px solid var(--line);border-radius:8px;margin-top:6px;color:var(--accent-d)}
+#manual:hover{background:var(--line)}
 </style>
 </head>
 <body>
@@ -98,10 +102,11 @@ dialog h2{margin:0 0 6px;font-size:20px}
     <div id="items"></div>
   </div></aside>
   <div class="mapwrap">
-  <button class="btn ghost" id="toggle">☰</button>
-  <div id="search"><input id="q" placeholder="搜尋城市，例如：京都、Reykjavik" autocomplete="off"><div id="results"></div></div>
+  <button class="btn ghost" id="toggle">☰ 列表</button>
+  <div id="search"><input id="q" placeholder="搜尋城市，例如：京都、Reykjavik" autocomplete="off"><div id="manual">📍 找不到？直接在地圖上選位置</div><div id="results"></div></div>
   <div id="map"></div>
   <aside id="panel" aria-live="polite"></aside>
+  <div id="pickbar">點選地圖上的位置（按 Esc 取消）</div>
   <div id="toast"></div>
   </div>
 </main>
@@ -169,7 +174,7 @@ updateAuth();
 // ---------- 檢視 ----------
 let current=null;
 function show(id){
-  const p=places.find(x=>x.id===id); if(!p) return; current=id; markActive(true);
+  const p=places.find(x=>x.id===id); if(!p) return; current=id; endEdit(); setPick(false); markActive(true);
   map.flyTo([p.lat,p.lng],Math.max(map.getZoom(),6),{duration:.8});
   const ph=(p.photos||[]).map(u=>`<img src="${esc(u)}" loading="lazy" alt="${esc(p.name)}">`).join('');
   $('#panel').innerHTML=`<button class="close" aria-label="關閉">×</button>
@@ -182,7 +187,7 @@ function show(id){
   $('#panel').querySelectorAll('.photos img').forEach(i=>i.onclick=()=>{ $('#lightbox img').src=i.src; $('#lightbox').style.display='flex'; });
   if(user) $('#edit').onclick=()=>editor(p,false);
 }
-function closePanel(){ $('#panel').classList.remove('open'); current=null; markActive(); }
+function closePanel(){ $('#panel').classList.remove('open'); current=null; markActive(); endEdit(); setPick(false); }
 
 // ---------- 照片：壓縮後上傳 ----------
 async function compress(file){
@@ -195,9 +200,26 @@ async function compress(file){
 const pathOf = url => decodeURIComponent(url.split('/'+BUCKET+'/')[1]||'');
 
 // ---------- 編輯 ----------
+let em=null, emOld=null, pickMode=false;
+function endEdit(){ if(em){ em.remove(); em=null; } if(emOld){ emOld.setOpacity(1); emOld=null; } }
+function setPick(on){ pickMode=on; $('#map').classList.toggle('pick',on); $('#pickbar').style.display=on?'block':'none'; }
+map.on('click',e=>{ if(pickMode){ setPick(false); newAt(e.latlng.lat,e.latlng.lng); } else if(em){ em.setLatLng(e.latlng); } });
+async function newAt(lat,lng){
+  const p={id:crypto.randomUUID(),name:'',country:'',lat,lng,date:'',text:'',photos:[]};
+  try{
+    const r=await (await fetch(`https://nominatim.openstreetmap.org/reverse?format=json&zoom=10&accept-language=zh-TW&lat=${lat}&lon=${lng}`)).json(); const a=r.address||{};
+    p.name=a.city||a.town||a.village||a.county||a.state||''; p.country=a.country||'';
+  }catch(e){}
+  editor(p,true);
+}
 function editor(p,isNew){
+  endEdit();
   let photos=[...(p.photos||[])], removed=[];
+  em=L.marker([p.lat,p.lng],{icon:L.divIcon({className:'',html:'<div class="pin"></div>',iconSize:[18,18],iconAnchor:[9,22]}),draggable:true,zIndexOffset:1000}).addTo(map);
+  if(!isNew&&markers[p.id]){ emOld=markers[p.id]; emOld.setOpacity(0); }
+  if(innerWidth>760) setTimeout(()=>map.panBy([210,0]),700);
   $('#panel').innerHTML=`<button class="close" aria-label="關閉">×</button><h2>${isNew?'新增地點':'編輯地點'}</h2>
+    <div class="empty" style="font-size:14px">📍 拖曳地圖上的圖釘，或直接點地圖，即可調整位置</div>
     <label>名稱</label><input id="f-name" value="${esc(p.name)}">
     <label>國家／地區</label><input id="f-country" value="${esc(p.country)}">
     <label>日期（例如 2026-05 或 2026-05-03～05-08）</label><input id="f-date" value="${esc(p.date)}">
@@ -225,7 +247,8 @@ function editor(p,isNew){
     e.target.value=''; if(files.length) toast('照片已上傳，按「儲存」完成');
   };
   $('#save').onclick=async()=>{
-    const row={id:p.id,name:$('#f-name').value.trim()||'未命名',country:$('#f-country').value.trim(),lat:p.lat,lng:p.lng,date:$('#f-date').value.trim(),text:$('#f-text').value,photos};
+    const ll=em?em.getLatLng():{lat:p.lat,lng:p.lng};
+    const row={id:p.id,name:$('#f-name').value.trim()||'未命名',country:$('#f-country').value.trim(),lat:+ll.lat.toFixed(4),lng:+ll.lng.toFixed(4),date:$('#f-date').value.trim(),text:$('#f-text').value,photos};
     $('#save').disabled=true;
     const {error}=await sb.from('places').upsert(row);
     if(error){ toast('儲存失敗：'+error.message); $('#save').disabled=false; return; }
@@ -245,6 +268,7 @@ function editor(p,isNew){
 // ---------- 搜尋城市 ----------
 let timer;
 $('#add').onclick=()=>{ $('#search').classList.toggle('on'); $('#q').focus(); };
+$('#manual').onclick=()=>{ $('#search').classList.remove('on'); $('#q').value=''; $('#results').innerHTML=''; closePanel(); if(innerWidth<=760) setList(false); setPick(true); };
 $('#q').oninput=e=>{ clearTimeout(timer); const v=e.target.value.trim(); if(v.length<2){ $('#results').innerHTML=''; return; }
   timer=setTimeout(async()=>{
     try{
@@ -254,7 +278,7 @@ $('#q').oninput=e=>{ clearTimeout(timer); const v=e.target.value.trim(); if(v.le
         const x=r[d.dataset.i], a=x.address||{};
         $('#search').classList.remove('on'); $('#q').value=''; $('#results').innerHTML='';
         const p={id:crypto.randomUUID(),name:a.city||a.town||a.village||a.county||a.state||x.name,country:a.country||'',lat:+(+x.lat).toFixed(4),lng:+(+x.lon).toFixed(4),date:'',text:'',photos:[]};
-        map.flyTo([p.lat,p.lng],7); editor(p,true);
+        map.setView([p.lat,p.lng],7); editor(p,true);
       });
     }catch(err){ $('#results').innerHTML='<div>搜尋失敗，請稍後再試</div>'; }
   },450);
