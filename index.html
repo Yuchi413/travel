@@ -107,6 +107,12 @@ header h1{white-space:nowrap}
   .leaflet-control-zoom a{width:36px;height:36px;line-height:36px}
   #pickbar{width:calc(100% - 24px);text-align:center}
 }
+
+.grp{display:flex;align-items:center;gap:8px;padding:9px 14px;cursor:pointer;user-select:none}
+.grp:hover{filter:brightness(.96)}
+.grp .chev{display:inline-block;font-size:11px;transition:transform .15s}
+.grp[aria-expanded="true"] .chev{transform:rotate(90deg)}
+.grp .n{margin-left:auto;color:var(--mute)}
 </style>
 </head>
 <body>
@@ -179,7 +185,8 @@ function render(){
     m.on('click',()=>show(p.id)); markers[p.id]=m;
   });
   const c=new Set(places.map(p=>p.country).filter(Boolean));
-  $('#stat').textContent=`${places.length} 個地點${c.size?'、'+c.size+' 個國家／地區':''}`; renderList();
+  const cities=new Set(places.map(p=>(p.country||'')+'|'+(p.city||p.name||'').trim().toLowerCase()));
+  $('#stat').textContent=`${c.size} 個國家 • ${cities.size} 個城市 • ${places.length} 個地方`; renderList();
 }
 
 // ---------- 登入 ----------
@@ -198,11 +205,11 @@ updateAuth();
 function nudge(){ map.panBy(innerWidth<=760?[0,Math.round(innerHeight*.18)]:[Math.round($('#panel').offsetWidth/2),0]); }
 let current=null;
 function show(id){
-  const p=places.find(x=>x.id===id); if(!p) return; current=id; endEdit(); setPick(false); markActive(true);
+  const p=places.find(x=>x.id===id); if(!p) return; current=id; endEdit(); setPick(false); openGroups.add(sortBy+'|'+groupKey(p)); renderList(); markActive(true);
   map.flyTo([p.lat,p.lng],Math.max(map.getZoom(),6),{duration:.8}); map.off('moveend',nudge); map.once('moveend',nudge);
   const ph=(p.photos||[]).map(u=>`<img src="${esc(u)}" loading="lazy" alt="${esc(p.name)}">`).join('');
   $('#panel').innerHTML=`<button class="close" aria-label="關閉">×</button>
-    <h2>${esc(p.name)}</h2><div class="meta">${esc([p.country,p.date].filter(Boolean).join('　'))}</div>
+    <h2>${esc(p.name)}</h2><div class="meta">${esc([p.city,p.country,p.date].filter(Boolean).join('　'))}</div>
     ${ph?`<div class="photos">${ph}</div>`:''}
     <div class="text">${esc(p.text)||'<span class="empty">還沒有文字紀錄。</span>'}</div>
     ${user?'<div class="row"><button class="btn" id="edit">編輯</button></div>':''}`;
@@ -229,10 +236,10 @@ function endEdit(){ if(em){ em.remove(); em=null; } if(emOld){ emOld.setOpacity(
 function setPick(on){ pickMode=on; $('#map').classList.toggle('pick',on); $('#pickbar').style.display=on?'block':'none'; }
 map.on('click',e=>{ if(pickMode){ setPick(false); newAt(e.latlng.lat,e.latlng.lng); } else if(em){ em.setLatLng(e.latlng); } });
 async function newAt(lat,lng){
-  const p={id:crypto.randomUUID(),name:'',country:'',lat,lng,date:'',text:'',photos:[]};
+  const p={id:crypto.randomUUID(),name:'',city:'',country:'',lat,lng,date:'',text:'',photos:[]};
   try{
     const r=await (await fetch(`https://nominatim.openstreetmap.org/reverse?format=json&zoom=10&accept-language=zh-TW&lat=${lat}&lon=${lng}`)).json(); const a=r.address||{};
-    p.name=a.city||a.town||a.village||a.county||a.state||''; p.country=a.country||'';
+    p.city=a.city||a.town||a.village||a.county||a.state||''; p.country=a.country||'';
   }catch(e){}
   editor(p,true);
 }
@@ -244,8 +251,9 @@ function editor(p,isNew){
   if(isNew) setTimeout(nudge,700);
   $('#panel').innerHTML=`<button class="close" aria-label="關閉">×</button><h2>${isNew?'新增地點':'編輯地點'}</h2>
     <div class="empty" style="font-size:14px">📍 拖曳地圖上的圖釘，或直接點地圖，即可調整位置</div>
-    <label>名稱</label><input id="f-name" value="${esc(p.name)}">
     <label>國家／地區</label><input id="f-country" value="${esc(p.country)}">
+    <label>城市</label><input id="f-city" value="${esc(p.city)}" placeholder="例如：京都">
+    <label>地方名稱</label><input id="f-name" value="${esc(p.name)}" placeholder="例如：清水寺、某間餐廳">
     <label>日期（例如 2026-05 或 2026-05-03～05-08）</label><input id="f-date" value="${esc(p.date)}">
     <label>遊記</label><textarea id="f-text">${esc(p.text)}</textarea>
     <label>照片</label><div class="thumbs" id="thumbs"></div>
@@ -272,7 +280,7 @@ function editor(p,isNew){
   };
   $('#save').onclick=async()=>{
     const ll=em?em.getLatLng():{lat:p.lat,lng:p.lng};
-    const row={id:p.id,name:$('#f-name').value.trim()||'未命名',country:$('#f-country').value.trim(),lat:+ll.lat.toFixed(4),lng:+ll.lng.toFixed(4),date:$('#f-date').value.trim(),text:$('#f-text').value,photos};
+    const row={id:p.id,name:$('#f-name').value.trim()||$('#f-city').value.trim()||'未命名',country:$('#f-country').value.trim(),city:$('#f-city').value.trim(),lat:+ll.lat.toFixed(4),lng:+ll.lng.toFixed(4),date:$('#f-date').value.trim(),text:$('#f-text').value,photos};
     $('#save').disabled=true;
     const {error}=await sb.from('places').upsert(row);
     if(error){ toast('儲存失敗：'+error.message); $('#save').disabled=false; return; }
@@ -301,7 +309,7 @@ $('#q').oninput=e=>{ clearTimeout(timer); const v=e.target.value.trim(); if(v.le
       $('#results').querySelectorAll('[data-i]').forEach(d=>d.onclick=()=>{
         const x=r[d.dataset.i], a=x.address||{};
         $('#search').classList.remove('on'); $('#q').value=''; $('#results').innerHTML='';
-        const p={id:crypto.randomUUID(),name:a.city||a.town||a.village||a.county||a.state||x.name,country:a.country||'',lat:+(+x.lat).toFixed(4),lng:+(+x.lon).toFixed(4),date:'',text:'',photos:[]};
+        const p={id:crypto.randomUUID(),name:x.name||'',city:a.city||a.town||a.village||a.county||a.state||x.name||'',country:a.country||'',lat:+(+x.lat).toFixed(4),lng:+(+x.lon).toFixed(4),date:'',text:'',photos:[]};
         map.setView([p.lat,p.lng],7); editor(p,true);
       });
     }catch(err){ $('#results').innerHTML='<div>搜尋失敗，請稍後再試</div>'; }
@@ -317,17 +325,26 @@ setList(false);
 $('#toggle').onclick=()=>setList(listEl.classList.contains('closed'));
 $('#lq').oninput=e=>{ filterQ=e.target.value.trim().toLowerCase(); renderList(); };
 document.querySelectorAll('.seg button').forEach(b=>b.onclick=()=>{ sortBy=b.dataset.s; document.querySelectorAll('.seg button').forEach(x=>x.classList.toggle('on',x===b)); renderList(); });
+const openGroups=new Set();
+const groupKey=p=>sortBy==='country'?(p.country||'未分類'):((p.date||'').slice(0,4)||'未標日期');
 function renderList(){
-  const arr=places.filter(p=>!filterQ||[p.name,p.country,p.text].join(' ').toLowerCase().includes(filterQ));
+  const arr=places.filter(p=>!filterQ||[p.name,p.city,p.country,p.text].join(' ').toLowerCase().includes(filterQ));
   const byDate=(a,b)=>(b.date||'').localeCompare(a.date||'');
-  const key=p=>sortBy==='country'?(p.country||'未分類'):((p.date||'').slice(0,4)||'未標日期');
-  arr.sort((a,b)=>sortBy==='country'?(key(a).localeCompare(key(b),'zh-Hant')||byDate(a,b)):byDate(a,b));
-  const g=new Map(); arr.forEach(p=>{ const k=key(p); if(!g.has(k)) g.set(k,[]); g.get(k).push(p); });
+  arr.sort((a,b)=>sortBy==='country'?(groupKey(a).localeCompare(groupKey(b),'zh-Hant')||byDate(a,b)):byDate(a,b));
+  const g=new Map(); arr.forEach(p=>{ const k=groupKey(p); if(!g.has(k)) g.set(k,[]); g.get(k).push(p); });
   $('#count').textContent=`共 ${arr.length} 個地點`;
-  $('#items').innerHTML=arr.length?[...g].map(([k,ps])=>`<div class="grp">${esc(k)}　${ps.length}</div>`+ps.map(p=>{
-    const th=(p.photos||[])[0];
-    return `<div class="item" data-id="${esc(p.id)}" tabindex="0"><div class="info"><b>${esc(p.name)}</b><span class="sub">${esc([p.country,p.date].filter(Boolean).join('　'))}</span><p>${esc((p.text||'').replace(/\s+/g,' ').slice(0,80))}</p></div>${th?`<img class="th" src="${esc(th)}" loading="lazy" alt="">`:'<div class="th ph">📍</div>'}</div>`;
-  }).join('')).join(''):'<div class="empty" style="padding:20px">沒有符合的地點。</div>';
+  const card=p=>{ const th=(p.photos||[])[0];
+    return `<div class="item" data-id="${esc(p.id)}" tabindex="0"><div class="info"><b>${esc(p.name)}</b><span class="sub">${esc([p.city,p.country,p.date].filter(Boolean).join('　'))}</span><p>${esc((p.text||'').replace(/\s+/g,' ').slice(0,80))}</p></div>${th?`<img class="th" src="${esc(th)}" loading="lazy" alt="">`:'<div class="th ph">📍</div>'}</div>`; };
+  const st=$('#items').scrollTop;
+  $('#items').innerHTML=arr.length?[...g].map(([k,ps])=>{
+    const gk=sortBy+'|'+k, open=!!filterQ||openGroups.has(gk);
+    return `<div class="grp" role="button" tabindex="0" aria-expanded="${open}" data-k="${esc(gk)}"><span class="chev">▸</span><span>${esc(k)}</span><span class="n">${ps.length}</span></div>`+(open?ps.map(card).join(''):'');
+  }).join(''):'<div class="empty" style="padding:20px">沒有符合的地點。</div>';
+  $('#items').scrollTop=st;
+  document.querySelectorAll('.grp').forEach(h=>{
+    h.onclick=()=>{ const k=h.dataset.k; if(openGroups.has(k)) openGroups.delete(k); else openGroups.add(k); renderList(); };
+    h.onkeydown=e=>{ if(e.key==='Enter'||e.key===' '){ e.preventDefault(); h.click(); } };
+  });
   document.querySelectorAll('.item').forEach(i=>{ i.onclick=()=>{ show(i.dataset.id); if(innerWidth<=1024) setList(false); }; i.onkeydown=e=>{ if(e.key==='Enter') i.click(); }; });
   markActive();
 }
