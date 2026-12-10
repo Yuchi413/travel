@@ -2,13 +2,14 @@
 
 一個個人旅遊紀錄網站：在世界地圖上用圖釘標出去過的城市，點進去可以看照片與遊記。網站只有一個 `index.html`，放在 GitHub Pages 上，資料與照片存在 Supabase。
 
-網址：`https://Yuchi413.github.io/travel/`
+網址：`https://你的帳號.github.io/repo名稱/`
 
 ## 功能
 
 - 世界地圖可縮放到城市層級，去過的地方用圖釘標示
 - 點圖釘或列表卡片，開啟詳細面板：照片、日期、遊記
 - 左側可收合的地點列表（縮圖＋內文摘要），可依**時間**或**國家**分組排序，也能用關鍵字篩選
+- 「城市」與「地方」分開記錄：一個城市底下可以有多個地方（景點、餐廳等），統計會分別計算國家、城市、地方的數量
 - 登入後可直接在網頁上新增、編輯、刪除地點，並上傳照片（上傳前自動壓縮）
 - 新增地點可搜尋城市名稱，找不到時按搜尋框右側的 📍，直接在地圖上點選位置
 - 編輯時可拖曳圖釘或點地圖來調整位置
@@ -47,6 +48,7 @@ create table places (
   id uuid primary key default gen_random_uuid(),
   name text not null,
   country text,
+  city text,
   lat double precision not null,
   lng double precision not null,
   date text,
@@ -93,6 +95,15 @@ const SUPABASE_ANON_KEY = 'sb_publishable_xxxxxxxx';
 1. 建立 GitHub repo（免費帳號需設為 Public），把 `index.html` 上傳到根目錄。
 2. 到 **Settings → Pages**，Source 選 **Deploy from a branch**，Branch 選 `main`、資料夾選 `/ (root)`，按 Save。
 3. 等 1～3 分鐘，網站就會出現在 Pages 頁面顯示的網址。
+
+### 從舊版升級（資料表還沒有城市欄位）
+
+在 Supabase 的 SQL Editor 執行一次，再更新 `index.html`：
+
+```sql
+alter table places add column city text;
+update places set city = name where city is null;
+```
 
 ## 日常使用
 
